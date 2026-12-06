@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KML Extractor</title>
+<style>
+:root{--bg:#111214;--panel:#1b1d21;--head:#262930;--line:#343840;--blue:#ef4444;--green:#22c55e;--muted:#aab2bf;--text:#f2f5f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,Arial,sans-serif;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4b5563 #15171a}
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track{background:#15171a;border-left:1px solid #292d34}::-webkit-scrollbar-thumb{background:#4b5563;border:3px solid #15171a;border-radius:999px}::-webkit-scrollbar-thumb:hover{background:#22c55e}::-webkit-scrollbar-corner{background:#15171a}
+header{height:80px;background:#1b1d21;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 3%;position:relative;z-index:1}
+.brand{font-size:26px;font-weight:800;letter-spacing:-.5px}.brand .brand-red{color:#ff5555}.brand .brand-green{color:var(--green)}.pin{color:var(--blue);font-size:28px;margin-right:12px}
+.version{color:var(--muted);font-family:monospace;letter-spacing:1px}
+main{max-width:1800px;margin:34px auto;padding:0 2%;display:grid;grid-template-columns:minmax(300px, .9fr) minmax(500px,1.8fr);gap:32px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-width:0;box-shadow:0 14px 40px #00000025}
+.panel-title{background:var(--head);padding:22px 28px;border-bottom:1px solid var(--line);font-weight:800;letter-spacing:.7px;color:#c2c9d3}
+.input-area{padding:28px;display:flex;flex-direction:column;min-height:540px}
+textarea{width:100%;min-height:430px;flex:1;resize:vertical;background:#0d0f11;border:1px solid #3b414a;border-radius:12px;padding:22px;color:#e9f2fb;font:16px/1.8 ui-monospace,Consolas,monospace;outline:none}
+textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px #22c55e22}
+.hint{color:var(--muted);font-size:13px;margin:12px 0 18px}
+button{cursor:pointer;border:1px solid #3b424c;background:#252a32;color:#eaf2fb;border-radius:9px;padding:11px 15px;font-weight:700;transition:.15s}
+button:hover{border-color:var(--green);color:var(--green)}button.primary{background:#0c1118;border-color:#7f3030;color:#ff7777}
+button:disabled{opacity:.4;cursor:not-allowed}button:focus-visible{outline:2px solid #22c55e;outline-offset:3px}button:active{transform:translateY(1px)}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:auto;padding-top:18px}.actions button{flex:1;min-height:58px;font-size:16px;letter-spacing:.2px;border-radius:12px;box-shadow:0 5px 14px #00000020}.actions .primary{background:linear-gradient(135deg,#38a7f5,#2587d8);border:1px solid #57b7ff;color:#071522}.actions .primary:hover{filter:brightness(1.08);color:#071522}.actions button:not(.primary){background:linear-gradient(135deg,#2a2e35,#202329);border-color:#414752}.actions button:not(.primary):hover{border-color:#ef4444;color:#ff7777}
+.result-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:22px 28px;background:var(--head);border-bottom:1px solid var(--line)}
+.count{padding:17px 28px;background:#211b1d;color:#ff7777;font-weight:800;border-bottom:1px solid #34414b}
+.copy-tools{display:flex;gap:10px;flex-wrap:wrap;padding:16px 28px;border-bottom:1px solid var(--line)}
+.copy-tools button{font-size:13px}
+.table-wrap{overflow:visible;max-height:none;scrollbar-width:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th{background:#252930;color:#d5dde7;text-align:left;font-size:13px;letter-spacing:.6px}
+th,td{padding:17px 18px;border-bottom:1px solid #30343b;white-space:nowrap}.head-copy{margin-left:8px;padding:4px 7px;font-size:12px;vertical-align:middle;border-radius:6px;color:var(--green);border-color:#285c3b;background:#101a14}.head-copy:hover{border-color:var(--green);color:var(--green)}
+td{font-family:ui-monospace,Consolas,monospace;font-size:15px}
+tr:hover td{background:#202a24}
+.rowcopy{padding:8px 11px;color:var(--green);font-size:12px;border-color:#285c3b;background:#101a14}
+.empty{padding:55px 20px;text-align:center;color:var(--muted)}
+.footer{max-width:1800px;margin:0 auto;padding:18px 3% 34px;color:#78818d;font-size:12px;border-top:1px solid #262a30;letter-spacing:.2px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#26313a;border:1px solid #42627a;color:#dff2ff;padding:10px 18px;border-radius:9px;opacity:0;pointer-events:none;transition:.2s}.toast.show{opacity:1}
+@media(max-width:900px){main{grid-template-columns:1fr;margin:20px auto;gap:20px}textarea{min-height:260px;flex:none}.input-area{min-height:0}header{height:68px}.brand{font-size:22px}.version{font-size:11px}}
+@media(max-width:520px){header{padding:0 16px}.version{display:none}main{padding:0 12px}.panel-title,.result-top{padding:17px}.input-area{padding:16px}.count,.copy-tools{padding:14px 16px}.copy-tools button{flex:1}}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="pin">⌖</span><span class="brand-red">KML</span> <span class="brand-green">Extractor</span></div><div class="version">v2.4.0 • PRODUCTION</div></header>
+<main>
+<section class="panel">
+ <div class="panel-title">INPUT COORDINATES</div>
+ <div class="input-area">
+  <textarea id="input" spellcheck="false" placeholder="Paste coordinates here...
+
+Example:
+51.173467,25.088089 51.171355,25.088038
+51.169244,25.087955
+51.167135,25.087838"></textarea>
+  <div class="hint">Paste coordinate pairs in longitude,latitude format. Commas, spaces, or new lines are supported. Duplicate pairs are removed automatically.</div>
+  <div class="actions"><button class="primary" id="extract">Extract Coordinates</button><button id="clear">Clear</button></div>
+ </div>
+</section>
+<section class="panel">
+ <div class="result-top"><div class="panel-title" style="padding:0;background:none;border:0">EXTRACTION RESULTS</div><button id="copyTable" class="primary" disabled>Copy Entire Table</button></div>
+ <div class="count" id="count">IDENTIFIED: 0 UNIQUE COORDINATE PAIRS</div>
+ <div class="copy-tools"><button id="copyLat" disabled>▢ COPY ALL LATITUDES</button><button id="copyLon" disabled>▢ COPY ALL LONGITUDES</button><button id="copyCombined" disabled>▢ COPY ALL COMBINED</button><button id="download" disabled>↓ DOWNLOAD CSV</button></div>
+ <div class="table-wrap"><table><thead><tr><th>#</th><th>LATITUDE <button class="head-copy" id="headCopyLat" title="Copy all latitudes" aria-label="Copy all latitudes">▢</button></th><th>LONGITUDE <button class="head-copy" id="headCopyLon" title="Copy all longitudes" aria-label="Copy all longitudes">▢</button></th><th>COMBINED</th><th>ACTION</th></tr></thead><tbody id="rows"><tr><td colspan="5" class="empty">Paste your coordinates and click “Extract Coordinates”.</td></tr></tbody></table></div>
+</section>
+</main>
+<div class="footer">Coordinates are processed locally in your browser. Your data is not uploaded to a server.</div>
+<div class="toast" id="toast">Copied!</div>
+<script>
+const input=document.getElementById('input'), rows=document.getElementById('rows');
+let data=[];
+const $=id=>document.getElementById(id);
+function notify(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600)}
+function extract(){
+ const raw=input.value.trim();
+ if(!raw){notify('Please paste coordinates first.');return}
+ // Match decimal/integer number pairs separated by comma, semicolon, or whitespace.
+ const num='[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+ const re=new RegExp('('+num+')\\s*[,;\\s]+\\s*('+num+')','g');
+ let m, found=[];
+ while((m=re.exec(raw))!==null){
+   const first=Number(m[1]), second=Number(m[2]);
+   if(!Number.isFinite(first)||!Number.isFinite(second))continue;
+   // Input convention: longitude,latitude (as in the supplied example).
+   const lon=first, lat=second;
+   if(Math.abs(lat)>90||Math.abs(lon)>180)continue;
+   found.push({lat:lat.toString(),lon:lon.toString()});
+ }
+ const seen=new Set();data=found.filter(p=>{const k=p.lat+','+p.lon;if(seen.has(k))return false;seen.add(k);return true});
+ render();
+ if(!data.length)notify('No valid coordinate pairs found.');
+}
+function render(){
+ $('count').textContent=`IDENTIFIED: ${data.length} UNIQUE COORDINATE PAIRS`;
+ rows.innerHTML='';
+ if(!data.length){rows.innerHTML='<tr><td colspan="5" class="empty">No coordinates found. Check the input format and try again.</td></tr>'}
+ data.forEach((p,i)=>{
+  const tr=document.createElement('tr');
+  const combined=p.lat+','+p.lon;
+  tr.innerHTML=`<td>${i+1}</td><td>${p.lat}</td><td>${p.lon}</td><td>${combined}</td><td><button class="rowcopy" data-index="${i}">COPY ROW</button></td>`;
+  rows.appendChild(tr);
+ });
+ ['copyTable','copyLat','copyLon','copyCombined','download','headCopyLat','headCopyLon'].forEach(id=>$(id).disabled=!data.length);
+}
+async function copy(text){try{await navigator.clipboard.writeText(text);notify('Copied to clipboard!')}catch(e){notify('Copy failed. Please allow clipboard access.')}}
+const csv=()=>[['Latitude','Longitude','Combined'],...data.map(p=>[p.lat,p.lon,p.lat+','+p.lon])].map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+$('extract').addEventListener('click',extract);
+$('clear').addEventListener('click',()=>{input.value='';data=[];render();notify('Cleared.')});
+$('copyLat').addEventListener('click',()=>copy(data.map(p=>p.lat).join('\n')));
+$('headCopyLat').addEventListener('click',()=>copy(data.map(p=>p.lat).join('\n')));
+$('copyLon').addEventListener('click',()=>copy(data.map(p=>p.lon).join('\n')));
+$('headCopyLon').addEventListener('click',()=>copy(data.map(p=>p.lon).join('\n')));
+$('copyCombined').addEventListener('click',()=>copy(data.map(p=>p.lat+','+p.lon).join('\n')));
+$('copyTable').addEventListener('click',()=>copy([['#','Latitude','Longitude','Combined'].join('\t'),...data.map((p,i)=>[i+1,p.lat,p.lon,p.lat+','+p.lon].join('\t'))].join('\n')));
+$('download').addEventListener('click',()=>{const blob=new Blob([csv()],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='coordinates.csv';a.click();URL.revokeObjectURL(url);notify('CSV downloaded.')});
+rows.addEventListener('click',e=>{const b=e.target.closest('[data-index]');if(!b)return;const p=data[Number(b.dataset.index)];copy(p.lat+','+p.lon)});
+</script>
+</body>
+</html>
